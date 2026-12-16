@@ -1,0 +1,82 @@
+# Builds the native Rime Wallet desktop installers (macOS, Windows, Linux)
+# when a release tag is pushed or when triggered manually, and attaches them to the GitHub release.
+name: Desktop Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-15-intel, target: x86_64-apple-darwin }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Build desktop bundle
+        working-directory: src-tauri
+        run: cargo tauri build --target ${{ matrix.target }}
+      - name: Collect installers with target suffix
+        shell: bash
+        run: |
+          mkdir -p desktop-dist
+          tag="${GITHUB_REF_NAME}"
+          target="${{ matrix.target }}"
+          shopt -s nullglob
+          for f in \
+            src-tauri/target/${target}/release/bundle/dmg/*.dmg \
+            src-tauri/target/${target}/release/bundle/msi/*.msi \
+            src-tauri/target/${target}/release/bundle/nsis/*.exe \
+            src-tauri/target/${target}/release/bundle/appimage/*.AppImage \
+            src-tauri/target/${target}/release/bundle/deb/*.deb; do
+            ext="${f##*.}"
+            cp "$f" "desktop-dist/rime-wallet-${tag}-${target}.${ext}"
+          done
+          ls -la desktop-dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rime-wallet-${{ matrix.target }}
+          path: desktop-dist/*
+
+  publish-desktop:
+    needs: build-desktop
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: rime-wallet-*
+          merge-multiple: true
+          path: desktop-assets
+      - name: Checksum and upload to GitHub Release
+        working-directory: desktop-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum rime-wallet-* > SHA256SUMS-desktop
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease --title "$GITHUB_REF_NAME" --notes "Prebuilt Rime CLI and Rime Wallet desktop installers."
+          fi
+          gh release upload "$GITHUB_REF_NAME" rime-wallet-* SHA256SUMS-desktop --repo "$GITHUB_REPOSITORY" --clobber

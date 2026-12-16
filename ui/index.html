@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rime Wallet</title>
+<style>
+:root{
+  --bg:#000;
+  --surface:#080b10;
+  --surface-2:#0d121a;
+  --line:#1b2230;
+  --line-strong:#2a3548;
+  --fg:#f2f5fa;
+  --muted:#8792a6;
+  --accent:#9cc2ff;
+  --accent-hover:#bdd7ff;
+  --accent-dim:rgba(156,194,255,.12);
+  --ok:#7ee2a8;
+  --warn:#f5c26b;
+  --err:#ff8a8a;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+  --sans:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased;user-select:none}
+input,textarea,.addr-box,.word,.mono{user-select:text}
+body{
+  background-image:radial-gradient(640px 260px at 50% -80px,rgba(156,194,255,.11),transparent 70%);
+  min-height:100vh;
+}
+main{max-width:980px;margin:0 auto;padding:28px 24px 56px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:20px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.02em}
+.badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;font:12px/1 var(--mono);color:var(--muted);background:var(--surface)}
+.badge.ok{color:var(--ok);border-color:rgba(126,226,168,.3)}
+.badge.accent{color:var(--accent);border-color:rgba(156,194,255,.35);background:var(--accent-dim)}
+.badge.warn{color:var(--warn);border-color:rgba(245,194,107,.35)}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+
+.tab{background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font:500 14px var(--sans);cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.tab:hover{color:var(--fg);border-color:var(--line-strong)}
+.tab.active{color:#000;background:var(--accent);border-color:var(--accent);font-weight:600}
+
+.subtabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:20px 0 18px;padding-bottom:12px;flex-wrap:wrap}
+.subtab{background:transparent;color:var(--muted);border:1px solid transparent;border-radius:6px;padding:7px 12px;font:500 14px var(--sans);cursor:pointer}
+.subtab:hover{color:var(--fg);background:var(--surface-2)}
+.subtab.active{color:var(--accent);background:var(--accent-dim);border-color:rgba(156,194,255,.3)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px;margin-bottom:18px}
+.card h2{margin:0 0 6px;font-size:17px;font-weight:600;letter-spacing:-.01em}
+.muted{color:var(--muted);font-size:13px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+.balances{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:18px}
+.bal-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}
+.bal-card.primary{border-color:rgba(156,194,255,.35);background:linear-gradient(180deg,rgba(156,194,255,.06),var(--surface) 60%)}
+.bal-label{font:12px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.bal-label span:last-child{white-space:nowrap;opacity:.85}
+.bal-amount{font:600 28px/1.2 var(--mono);font-variant-numeric:tabular-nums;margin:10px 0 4px;color:var(--fg)}
+.bal-card.primary .bal-amount{color:var(--accent)}
+.bal-sub{font:12px var(--mono);color:var(--muted)}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cell{background:var(--surface);padding:16px}
+.cell .k{color:var(--muted);font:11px var(--mono);text-transform:uppercase;letter-spacing:.07em}
+.cell .v{font:18px/1.3 var(--mono);font-variant-numeric:tabular-nums;margin-top:6px;word-break:break-all}
+.cell .v.accent{color:var(--accent)}
+
+.addr-box{background:#04060a;border:1px solid var(--line-strong);border-radius:10px;padding:16px;font:14px/1.6 var(--mono);word-break:break-all;color:var(--accent);margin:12px 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+
+label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+input,textarea,select{
+  width:100%;background:#04060a;color:var(--fg);border:1px solid var(--line-strong);border-radius:8px;
+  padding:10px 12px;font:14px var(--mono);outline:none;transition:border-color .15s
+}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+textarea{min-height:84px;resize:vertical;line-height:1.5}
+.inline-check{display:inline-flex;align-items:center;gap:8px;margin:0;color:var(--fg);font-size:13px;cursor:pointer}
+.inline-check input{width:auto;margin:0}
+
+button:focus{outline:none}
+button:focus-visible,a:focus-visible{outline:2px solid rgba(156,194,255,.6);outline-offset:2px}
+button.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;
+  background:var(--accent);color:#000;border:0;border-radius:8px;font:600 14px var(--sans);cursor:pointer;
+  transition:background .15s,opacity .15s
+}
+button.btn:hover:not(:disabled){background:var(--accent-hover)}
+button.btn:disabled{opacity:.45;cursor:default}
+button.btn.secondary{background:transparent;color:var(--fg);border:1px solid var(--line-strong);font-weight:500}
+button.btn.secondary:hover:not(:disabled){background:var(--accent-dim);border-color:var(--accent);color:var(--accent)}
+
+.notice{border-radius:8px;padding:12px 14px;font-size:13px;margin:14px 0;border:1px solid var(--line);background:var(--surface-2)}
+.notice.warn{border-color:rgba(245,194,107,.35);color:var(--warn);background:rgba(245,194,107,.06)}
+.notice.err{border-color:rgba(255,138,138,.4);color:var(--err);background:rgba(255,138,138,.07)}
+.notice.ok{border-color:rgba(126,226,168,.35);color:var(--ok);background:rgba(126,226,168,.06)}
+
+.words{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:8px;margin:14px 0}
+.word{background:#04060a;border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;font:13px var(--mono);display:flex;gap:8px}
+.word span:first-child{color:var(--muted);min-width:20px}
+
+.preview-box{background:#04060a;border:1px solid rgba(156,194,255,.35);border-radius:10px;padding:16px;margin-top:16px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.kv:last-child{border-bottom:0}
+.kv .k{color:var(--muted)}
+.kv .v{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right;word-break:break-all}
+
+table{width:100%;border-collapse:collapse;font:13px var(--mono);font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.hide{display:none !important}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--surface-2);border:1px solid var(--accent);color:var(--fg);padding:10px 14px;border-radius:8px;font-size:13px;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+        <circle cx="5" cy="5" r="2.2" fill="#9cc2ff"/>
+        <circle cx="13" cy="5" r="2.2" fill="#9cc2ff" opacity=".45"/>
+        <circle cx="21" cy="5" r="2.2" fill="#9cc2ff"/>
+        <circle cx="5" cy="13" r="2.2" fill="#9cc2ff" opacity=".45"/>
+        <circle cx="13" cy="13" r="2.6" fill="#fff"/>
+        <circle cx="21" cy="13" r="2.2" fill="#9cc2ff" opacity=".45"/>
+        <circle cx="5" cy="21" r="2.2" fill="#9cc2ff"/>
+        <circle cx="13" cy="21" r="2.2" fill="#9cc2ff" opacity=".45"/>
+        <circle cx="21" cy="21" r="2.2" fill="#9cc2ff"/>
+      </svg>
+      <div>
+        <h1>Rime Wallet</h1>
+        <div class="muted mono" id="walletFile">initializing...</div>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge accent" id="netBadge">network</span>
+      <span class="badge" id="nodeBadge"><span class="dot"></span><span id="nodeBadgeText">checking node</span></span>
+      <button class="tab active" id="tabWallet" type="button">Wallet</button>
+      <button class="tab" id="tabNode" type="button">Node &amp; Mining</button>
+      <button class="btn secondary hide" id="lockBtn" type="button">Lock</button>
+    </div>
+  </header>
+
+  <div id="globalErr" class="notice err hide" role="alert"></div>
+
+  <!-- WALLET VIEW -->
+  <section id="viewWallet">
+    <div id="createdBanner" class="card hide">
+      <h2>Back up your 24-word recovery phrase</h2>
+      <p class="muted">This phrase is the only backup of your wallet. Write it down and keep it offline. Rime uses a distinct SHA3 checksum so other wallets will reject it on purpose.</p>
+      <div class="words" id="createdWords"></div>
+      <div class="row">
+        <button class="btn secondary" id="copyCreatedBtn" type="button">Copy phrase</button>
+        <button class="btn" id="ackCreatedBtn" type="button">I have written it down</button>
+      </div>
+    </div>
+
+    <!-- MISSING STATE -->
+    <div id="stateMissing" class="card hide">
+      <h2>Set up your desktop wallet</h2>
+      <p class="muted">Keys are generated and kept locally inside this desktop application. Private keys never leave your machine.</p>
+      <div class="subtabs">
+        <button class="subtab active" id="setupCreateTab" type="button">Create new wallet</button>
+        <button class="subtab" id="setupRestoreTab" type="button">Restore from 24 words</button>
+      </div>
+
+      <form id="createForm">
+        <label for="createPass">Passphrase (recommended; Argon2id + XChaCha20-Poly1305)</label>
+        <input id="createPass" type="password" autocomplete="new-password" placeholder="Leave empty for unencrypted wallet">
+        <label for="createConfirm">Confirm passphrase</label>
+        <input id="createConfirm" type="password" autocomplete="new-password" placeholder="Repeat passphrase">
+        <div class="row" style="margin-top:16px">
+          <button class="btn" id="createSubmit" type="submit">Create wallet</button>
+        </div>
+      </form>
+
+      <form id="restoreForm" class="hide">
+        <label for="restorePhrase">24-word Rime recovery phrase</label>
+        <textarea id="restorePhrase" spellcheck="false" placeholder="Enter all 24 words separated by spaces"></textarea>
+        <label for="restorePass">New passphrase (optional)</label>
+        <input id="restorePass" type="password" autocomplete="new-password" placeholder="Leave empty for unencrypted wallet">
+        <label for="restoreConfirm">Confirm passphrase</label>
+        <input id="restoreConfirm" type="password" autocomplete="new-password" placeholder="Repeat passphrase">
+        <div class="row" style="margin-top:16px">
+          <button class="btn" id="restoreSubmit" type="submit">Restore wallet</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- LOCKED STATE -->
+    <div id="stateLocked" class="card hide" style="max-width:480px;margin:24px auto">
+      <h2>Unlock wallet</h2>
+      <p class="muted">Enter your passphrase to decrypt <span class="mono" id="lockedFile"></span> in local memory.</p>
+      <form id="unlockForm">
+        <label for="unlockPass">Passphrase</label>
+        <input id="unlockPass" type="password" autocomplete="current-password" required>
+        <div class="row" style="margin-top:16px">
+          <button class="btn" id="unlockSubmit" type="submit">Unlock</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- UNLOCKED STATE -->
+    <div id="stateUnlocked" class="hide">
+      <div class="balances">
+        <div class="bal-card primary">
+          <div class="bal-label"><span>Vault</span><span>ML-DSA + SLH-DSA</span></div>
+          <div class="bal-amount" id="vaultAvail">0 RIME</div>
+          <div class="bal-sub" id="vaultSub">Immature: 0 RIME · 0 coins</div>
+        </div>
+        <div class="bal-card">
+          <div class="bal-label"><span>Standard</span><span>ML-DSA / SLH-DSA</span></div>
+          <div class="bal-amount" id="stdAvail">0 RIME</div>
+          <div class="bal-sub" id="stdSub">Immature: 0 RIME · 0 coins</div>
+        </div>
+      </div>
+
+      <div id="offlineNote" class="notice warn hide">
+        <div class="between">
+          <span>Node is offline. Start the embedded node to sync blocks and broadcast transfers.</span>
+          <button class="btn secondary" id="quickStartNode" type="button" style="min-height:32px;padding:0 12px;font-size:13px">Start node</button>
+        </div>
+      </div>
+      <div id="pendingNote" class="notice hide"></div>
+
+      <div class="subtabs">
+        <button class="subtab active" data-panel="receive" type="button">Receive</button>
+        <button class="subtab" data-panel="send" type="button">Send</button>
+        <button class="subtab" data-panel="coins" type="button">Coins</button>
+        <button class="subtab" data-panel="security" type="button">Security</button>
+        <button class="btn secondary" id="refreshBtn" type="button" style="margin-left:auto;min-height:34px;padding:0 12px;font-size:13px">Refresh</button>
+      </div>
+
+      <!-- RECEIVE PANEL -->
+      <div id="panelReceive" class="card">
+        <div class="between">
+          <div>
+            <h2>Receive RIME</h2>
+            <p class="muted" id="recvDesc">Vault addresses require both ML-DSA-65 and SLH-DSA-128s signatures and survive a lattice break.</p>
+          </div>
+          <div class="row">
+            <button class="tab active" id="recvVaultBtn" type="button">Vault (default)</button>
+            <button class="tab" id="recvStdBtn" type="button">Standard</button>
+          </div>
+        </div>
+        <div class="addr-box" id="recvAddr">-</div>
+        <div class="row">
+          <button class="btn" id="copyAddrBtn" type="button">Copy address</button>
+          <span class="muted mono" id="faucetHint"></span>
+          <span class="muted mono" id="recvIndex" style="margin-left:auto"></span>
+        </div>
+        <div class="notice warn" style="margin-top:16px">
+          Use a fresh address for each payment. Spending from an address reveals its public key on chain; never receive again at a spent address.
+        </div>
+      </div>
+
+      <!-- SEND PANEL -->
+      <div id="panelSend" class="card hide">
+        <h2>Send RIME</h2>
+        <p class="muted">Preview calculates exact coin selection and fee without exposing keys. Vault and backup spends sign with SLH-DSA (~1 second per input address).</p>
+        <form id="sendForm">
+          <label for="sendHow">Spending account &amp; signature mode</label>
+          <select id="sendHow">
+            <option value="vault">Vault — ML-DSA-65 + SLH-DSA-128s (default)</option>
+            <option value="daily">Standard (daily) — ML-DSA-65</option>
+            <option value="backup">Standard (backup) — SLH-DSA-128s</option>
+          </select>
+          <label for="sendTo">Recipient address</label>
+          <input id="sendTo" type="text" spellcheck="false" autocomplete="off" placeholder="trime1...">
+          <label for="sendAmount">Amount (RIME)</label>
+          <input id="sendAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+          <div class="row" style="margin-top:16px">
+            <button class="btn secondary" id="previewBtn" type="button">Preview fee</button>
+            <button class="btn" id="sendBtn" type="submit">Sign &amp; send</button>
+          </div>
+        </form>
+        <div id="previewBox" class="preview-box hide"></div>
+        <div id="sendResult" class="notice ok hide"></div>
+      </div>
+
+      <!-- COINS PANEL -->
+      <div id="panelCoins" class="card hide">
+        <h2>Spendable coins (UTXOs)</h2>
+        <p class="muted">Newly mined coinbase rewards mature after 100 blocks before appearing here.</p>
+        <div id="coinsWrap" style="margin-top:12px;overflow-x:auto"></div>
+      </div>
+
+      <!-- SECURITY PANEL -->
+      <div id="panelSecurity" class="hide">
+        <div class="card">
+          <h2>Recovery phrase</h2>
+          <p class="muted">Display the 24-word recovery phrase for this wallet. Keep it offline.</p>
+          <form id="phraseForm">
+            <div id="phrasePassWrap">
+              <label for="phrasePass">Current passphrase</label>
+              <input id="phrasePass" type="password" autocomplete="current-password">
+            </div>
+            <div class="row" style="margin-top:14px">
+              <button class="btn secondary" id="showPhraseBtn" type="submit">Show recovery phrase</button>
+              <button class="btn secondary hide" id="hidePhraseBtn" type="button">Hide</button>
+            </div>
+          </form>
+          <div id="phraseOut" class="hide" style="margin-top:14px">
+            <div class="words" id="phraseWords"></div>
+            <button class="btn secondary" id="copyPhraseBtn" type="button">Copy phrase</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Wallet passphrase</h2>
+          <p class="muted" id="encStatus">Encrypt your wallet file on disk with Argon2id + XChaCha20-Poly1305.</p>
+          <form id="passForm">
+            <div id="curPassWrap">
+              <label for="curPass">Current passphrase</label>
+              <input id="curPass" type="password" autocomplete="current-password">
+            </div>
+            <label for="newPass">New passphrase (leave empty to remove encryption)</label>
+            <input id="newPass" type="password" autocomplete="new-password">
+            <label for="confirmNewPass">Confirm new passphrase</label>
+            <input id="confirmNewPass" type="password" autocomplete="new-password">
+            <div class="row" style="margin-top:14px">
+              <button class="btn" id="passSubmit" type="submit">Update passphrase</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Local data directory</h2>
+          <div class="muted mono" id="dataDirPath">-</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- NODE VIEW -->
+  <section id="viewNode" class="hide">
+    <div id="nodeLauncher" class="card hide">
+      <h2>Start embedded node</h2>
+      <p class="muted">Connect to <span class="mono">seed.rime.network:9333</span> to sync the chain directly inside this app. Enable mining to earn block rewards to your Vault addresses.</p>
+      <div class="row" style="margin-top:14px">
+        <div style="width:120px">
+          <label for="mineThreads" style="margin-top:0">CPU threads</label>
+          <input id="mineThreads" type="number" min="1" max="64" value="2">
+        </div>
+        <label class="inline-check" style="margin-top:20px">
+          <input id="mineFast" type="checkbox">
+          <span>Fast mode (~2.3 GiB RAM, ~6× hash rate)</span>
+        </label>
+      </div>
+      <div class="row" style="margin-top:18px">
+        <button class="btn" id="startMineBtn" type="button">Start node &amp; mine</button>
+        <button class="btn secondary" id="startSyncBtn" type="button">Start sync-only node</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="between" style="margin-bottom:16px">
+        <div>
+          <h2>Node &amp; puzzle track</h2>
+          <div class="muted mono" id="nodeSub">checking...</div>
+        </div>
+        <button class="btn" id="toggleMining" type="button" disabled>Pause mining</button>
+      </div>
+      <div class="grid" id="nodeGrid"></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast hide" role="status"></div>
+
+<script>
+const invoke=(cmd,args={})=>window.__TAURI__.core.invoke(cmd,args);
+const $=id=>document.getElementById(id);
+
+let walletData=null;
+let recvKind='vault';
+let lastHashes=null;
+let currentMining='off';
+let toastTimer=null;
+
+function showToast(msg){
+  const t=$('toast');
+  t.textContent=msg;
+  t.classList.remove('hide');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.add('hide'),2600);
+}
+
+function setErr(msg){
+  const el=$('globalErr');
+  if(!msg){el.classList.add('hide');el.textContent='';return;}
+  el.textContent=String(msg);
+  el.classList.remove('hide');
+}
+
+function fmtCoin(grains){
+  const n=Number(grains)||0;
+  const whole=Math.floor(n/1e8);
+  const frac=String(n%1e8).padStart(8,'0').replace(/0+$/,'');
+  return (frac?`${whole.toLocaleString('en')}.${frac}`:whole.toLocaleString('en'))+' RIME';
+}
+
+function fmtExact(grains){
+  const n=Number(grains)||0;
+  return `${Math.floor(n/1e8)}.${String(n%1e8).padStart(8,'0')} RIME`;
+}
+
+function renderWords(container,phrase){
+  container.replaceChildren();
+  phrase.trim().split(/\s+/).forEach((w,i)=>{
+    const d=document.createElement('div');
+    d.className='word';
+    const n=document.createElement('span');n.textContent=String(i+1);
+    const t=document.createElement('span');t.textContent=w;
+    d.append(n,t);
+    container.append(d);
+  });
+}
+
+async function copyText(text,label){
+  try{
+    await navigator.clipboard.writeText(text);
+    showToast(label||'Copied to clipboard');
+  }catch{
+    showToast('Copy failed; select and copy manually');
+  }
+}
+
+function setPrimaryTab(name){
+  $('tabWallet').classList.toggle('active',name==='wallet');
+  $('tabNode').classList.toggle('active',name==='node');
+  $('viewWallet').classList.toggle('hide',name!=='wallet');
+  $('viewNode').classList.toggle('hide',name!=='node');
+  if(name==='node')loadNode();
+}
+
+function setSubPanel(name){
+  document.querySelectorAll('[data-panel]').forEach(b=>b.classList.toggle('active',b.dataset.panel===name));
+  ['receive','send','coins','security'].forEach(p=>{
+    $('panel'+p[0].toUpperCase()+p.slice(1)).classList.toggle('hide',p!==name);
+  });
+}
+
+function renderReceive(){
+  if(!walletData||walletData.state!=='unlocked')return;
+  const tpl=recvKind==='vault'?walletData.vault:walletData.standard;
+  $('recvVaultBtn').classList.toggle('active',recvKind==='vault');
+  $('recvStdBtn').classList.toggle('active',recvKind==='standard');
+  $('recvDesc').textContent=recvKind==='vault'
+    ?'Vault addresses require both ML-DSA-65 and SLH-DSA-128s signatures and survive a lattice break.'
+    :'Standard addresses spend cheaply with ML-DSA-65 daily keys and keep an SLH-DSA-128s backup path.';
+  $('recvAddr').textContent=tpl.fresh_address||tpl.receive_address;
+  $('recvIndex').textContent=`${recvKind} #${tpl.fresh_index}`;
+  $('faucetHint').textContent=walletData.network&&walletData.network.startsWith('testnet')
+    ?'Testnet faucet: https://faucet.rime.network':'';
+}
+
+function renderCoins(){
+  if(!walletData||walletData.state!=='unlocked')return;
+  const rows=[];
+  for(const [kind,tpl] of [['vault',walletData.vault],['standard',walletData.standard]]){
+    for(const c of tpl.utxos)rows.push({...c,kind});
+  }
+  const wrap=$('coinsWrap');
+  if(!rows.length){
+    const p=document.createElement('p');
+    p.className='muted';
+    p.textContent='No spendable coins yet. Receive from the faucet or start mining in the Node tab.';
+    wrap.replaceChildren(p);
+    return;
+  }
+  const table=document.createElement('table');
+  const thead=document.createElement('thead');
+  const hr=document.createElement('tr');
+  ['Account','Amount','Outpoint','Height','Address','Status'].forEach(h=>{
+    const th=document.createElement('th');th.textContent=h;hr.append(th);
+  });
+  thead.append(hr);
+  const tbody=document.createElement('tbody');
+  for(const c of rows){
+    const tr=document.createElement('tr');
+    [c.kind,fmtExact(c.value),`${c.txid.slice(0,12)}...:${c.vout}`,String(c.height),`#${c.index}`,c.exposed?'exposed (drained first)':'fresh'].forEach(txt=>{
+      const td=document.createElement('td');td.textContent=txt;tr.append(td);
+    });
+    tbody.append(tr);
+  }
+  table.append(thead,tbody);
+  wrap.replaceChildren(table);
+}
+
+function renderWallet(w){
+  walletData=w;
+  $('walletFile').textContent=w.file;
+  $('lockedFile').textContent=w.file;
+  $('dataDirPath').textContent=w.data_dir;
+  $('netBadge').textContent=w.network;
+  $('nodeBadge').className='badge '+(w.node_running?'ok':'warn');
+  $('nodeBadgeText').textContent=w.node_running?'node online':'node offline';
+  $('lockBtn').classList.toggle('hide',!(w.state==='unlocked'&&w.encrypted));
+  $('stateMissing').classList.toggle('hide',w.state!=='missing');
+  $('stateLocked').classList.toggle('hide',w.state!=='locked');
+  $('stateUnlocked').classList.toggle('hide',w.state!=='unlocked');
+  if(w.state!=='unlocked')return;
+
+  $('vaultAvail').textContent=fmtCoin(w.vault.available);
+  $('vaultSub').textContent=`Immature: ${fmtCoin(w.vault.immature)} · ${w.vault.utxos.length} coin${w.vault.utxos.length===1?'':'s'}`;
+  $('stdAvail').textContent=fmtCoin(w.standard.available);
+  $('stdSub').textContent=`Immature: ${fmtCoin(w.standard.immature)} · ${w.standard.utxos.length} coin${w.standard.utxos.length===1?'':'s'}`;
+  $('offlineNote').classList.toggle('hide',w.node_running);
+  const pn=$('pendingNote');
+  if(w.pending>0){
+    pn.textContent=`${w.pending} pending transaction${w.pending===1?'':'s'} in mempool (included in balances).`;
+    pn.classList.remove('hide');
+  }else{
+    pn.classList.add('hide');
+  }
+  $('sendTo').placeholder=`${w.hrp}1...`;
+  $('phrasePassWrap').classList.toggle('hide',!w.encrypted);
+  $('curPassWrap').classList.toggle('hide',!w.encrypted);
+  $('encStatus').textContent=w.encrypted
+    ?'This wallet file is encrypted with Argon2id + XChaCha20-Poly1305.'
+    :'This wallet file is currently unencrypted on disk. Set a passphrase to encrypt it.';
+  renderReceive();
+  renderCoins();
+}
+
+async function loadWallet(){
+  try{
+    const w=await invoke('wallet_summary');
+    setErr('');
+    renderWallet(w);
+  }catch(e){setErr(e);}
+}
+
+function cell(k,v,accent){
+  const c=document.createElement('div');
+  c.className='cell';
+  const ke=document.createElement('div');ke.className='k';ke.textContent=k;
+  const ve=document.createElement('div');ve.className='v'+(accent?' accent':'');ve.textContent=v;
+  c.append(ke,ve);
+  return c;
+}
+
+function renderNode(s){
+  const grid=$('nodeGrid'),btn=$('toggleMining');
+  $('nodeLauncher').classList.toggle('hide',s.running);
+  $('nodeBadge').className='badge '+(s.running?'ok':'warn');
+  $('nodeBadgeText').textContent=s.running?'node online':'node offline';
+  if(!s.running){
+    $('nodeSub').textContent='No running node detected for this data directory.';
+    grid.replaceChildren();
+    grid.classList.add('hide');
+    btn.classList.add('hide');
+    btn.disabled=true;
+    return;
+  }
+  grid.classList.remove('hide');
+  btn.classList.remove('hide');
+  const now=performance.now();
+  let rate='-';
+  if(lastHashes&&s.hashes>=lastHashes.h){
+    const dt=(now-lastHashes.t)/1000;
+    if(dt>0)rate=Math.round((s.hashes-lastHashes.h)/dt)+' H/s';
+  }
+  lastHashes={h:s.hashes,t:now};
+  currentMining=s.mining;
+  $('nodeSub').textContent=`${s.network} · tip ${s.tip.slice(0,20)}...`;
+  const cells=[
+    cell('Height',String(s.height),true),
+    cell('Peers',String(s.peers)),
+    cell('Pending',String(s.pending)),
+    cell('Mining',s.mining),
+    cell('Hash rate',rate,true),
+    cell('Issued',fmtCoin(s.supply))
+  ];
+  if(s.puzzle){
+    cells.push(
+      cell('Puzzle round',`${s.puzzle.round} · ${s.puzzle.phase}`),
+      cell('Phase ends',String(s.puzzle.phase_ends)),
+      cell('Prize pool',fmtCoin(s.puzzle.pool)),
+      cell('Reveals',String(s.puzzle.reveals))
+    );
+  }
+  grid.replaceChildren(...cells);
+  btn.disabled=s.mining==='off';
+  btn.textContent=s.mining==='paused'?'Resume mining':'Pause mining';
+}
+
+async function loadNode(){
+  try{
+    const s=await invoke('node_status');
+    renderNode(s);
+  }catch(e){setErr(e);}
+}
+
+async function startEmbeddedNode(mine){
+  const threads=Math.max(1,Math.min(64,parseInt($('mineThreads').value,10)||2));
+  const fast=$('mineFast').checked;
+  try{
+    setErr('');
+    await invoke('node_start',{mine,threads,fast});
+    showToast(mine?'Starting embedded node & miner...':'Starting embedded node...');
+    setTimeout(()=>{loadNode();loadWallet();},1200);
+  }catch(e){setErr(e);}
+}
+
+// Event wiring
+$('tabWallet').addEventListener('click',()=>setPrimaryTab('wallet'));
+$('tabNode').addEventListener('click',()=>setPrimaryTab('node'));
+document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',()=>setSubPanel(b.dataset.panel)));
+$('refreshBtn').addEventListener('click',()=>{loadWallet();loadNode();showToast('Refreshed');});
+$('quickStartNode').addEventListener('click',()=>startEmbeddedNode(false));
+$('startMineBtn').addEventListener('click',()=>startEmbeddedNode(true));
+$('startSyncBtn').addEventListener('click',()=>startEmbeddedNode(false));
+
+$('setupCreateTab').addEventListener('click',()=>{
+  $('setupCreateTab').classList.add('active');$('setupRestoreTab').classList.remove('active');
+  $('createForm').classList.remove('hide');$('restoreForm').classList.add('hide');
+});
+$('setupRestoreTab').addEventListener('click',()=>{
+  $('setupRestoreTab').classList.add('active');$('setupCreateTab').classList.remove('active');
+  $('restoreForm').classList.remove('hide');$('createForm').classList.add('hide');
+});
+
+let createdPhrase='';
+$('createForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const btn=$('createSubmit');btn.disabled=true;btn.textContent='Creating...';
+  try{
+    const res=await invoke('wallet_create',{passphrase:$('createPass').value,confirm:$('createConfirm').value});
+    createdPhrase=res.phrase;
+    renderWords($('createdWords'),res.phrase);
+    $('stateMissing').classList.add('hide');
+    $('createdBanner').classList.remove('hide');
+    $('createPass').value='';$('createConfirm').value='';
+    setErr('');
+    await loadWallet();
+  }catch(err){setErr(err);}
+  finally{btn.disabled=false;btn.textContent='Create wallet';}
+});
+
+$('copyCreatedBtn').addEventListener('click',()=>copyText(createdPhrase,'Recovery phrase copied'));
+$('ackCreatedBtn').addEventListener('click',()=>{
+  createdPhrase='';
+  $('createdWords').replaceChildren();
+  $('createdBanner').classList.add('hide');
+});
+
+$('restoreForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const btn=$('restoreSubmit');btn.disabled=true;btn.textContent='Restoring...';
+  try{
+    await invoke('wallet_restore',{
+      phrase:$('restorePhrase').value,
+      passphrase:$('restorePass').value,
+      confirm:$('restoreConfirm').value
+    });
+    $('restorePhrase').value='';$('restorePass').value='';$('restoreConfirm').value='';
+    setErr('');
+    showToast('Wallet restored');
+    await loadWallet();
+  }catch(err){setErr(err);}
+  finally{btn.disabled=false;btn.textContent='Restore wallet';}
+});
+
+$('unlockForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const btn=$('unlockSubmit');btn.disabled=true;btn.textContent='Unlocking...';
+  try{
+    await invoke('wallet_unlock',{passphrase:$('unlockPass').value});
+    $('unlockPass').value='';
+    setErr('');
+    await loadWallet();
+  }catch(err){setErr(err);}
+  finally{btn.disabled=false;btn.textContent='Unlock';}
+});
+
+$('lockBtn').addEventListener('click',async()=>{
+  try{
+    await invoke('wallet_lock');
+    $('phraseOut').classList.add('hide');
+    $('phraseWords').replaceChildren();
+    await loadWallet();
+    showToast('Wallet locked');
+  }catch(err){setErr(err);}
+});
+
+$('recvVaultBtn').addEventListener('click',()=>{recvKind='vault';renderReceive();});
+$('recvStdBtn').addEventListener('click',()=>{recvKind='standard';renderReceive();});
+$('copyAddrBtn').addEventListener('click',()=>copyText($('recvAddr').textContent,'Address copied'));
+
+$('previewBtn').addEventListener('click',async()=>{
+  const btn=$('previewBtn');btn.disabled=true;btn.textContent='Estimating...';
+  $('sendResult').classList.add('hide');
+  try{
+    const res=await invoke('wallet_preview',{
+      to:$('sendTo').value.trim(),
+      amount:$('sendAmount').value.trim(),
+      how:$('sendHow').value
+    });
+    setErr('');
+    const box=$('previewBox');
+    box.replaceChildren();
+    [
+      ['Recipient',res.to],
+      ['Amount',fmtExact(res.amount)],
+      ['Fee',fmtExact(res.fee)],
+      ['Total spent',fmtExact(res.total)],
+      ['Change back to fresh address',fmtExact(res.change)],
+      ['Inputs / addresses',`${res.inputs} coin(s) across ${res.addresses} address(es)`],
+      ['Estimated weight',`${res.weight.toLocaleString('en')} WU`]
+    ].forEach(([k,v])=>{
+      const d=document.createElement('div');d.className='kv';
+      const ke=document.createElement('span');ke.className='k';ke.textContent=k;
+      const ve=document.createElement('span');ve.className='v';ve.textContent=v;
+      d.append(ke,ve);box.append(d);
+    });
+    box.classList.remove('hide');
+  }catch(err){
+    $('previewBox').classList.add('hide');
+    setErr(err);
+  }finally{btn.disabled=false;btn.textContent='Preview fee';}
+});
+
+$('sendForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const how=$('sendHow').value;
+  const btn=$('sendBtn');btn.disabled=true;
+  btn.textContent=how==='daily'?'Signing...':'Signing with SLH-DSA...';
+  $('sendResult').classList.add('hide');
+  try{
+    const res=await invoke('wallet_send',{
+      to:$('sendTo').value.trim(),
+      amount:$('sendAmount').value.trim(),
+      how
+    });
+    setErr('');
+    $('previewBox').classList.add('hide');
+    $('sendTo').value='';$('sendAmount').value='';
+    const out=$('sendResult');
+    const verb=res.broadcast?'Broadcast':'Queued locally';
+    out.textContent=`${verb} ${fmtExact(res.amount)} (fee ${fmtExact(res.fee)}, ${res.weight} WU) · txid ${res.txid}`;
+    out.classList.remove('hide');
+    await loadWallet();
+  }catch(err){setErr(err);}
+  finally{btn.disabled=false;btn.textContent='Sign & send';}
+});
+
+let shownPhrase='';
+$('phraseForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const btn=$('showPhraseBtn');btn.disabled=true;
+  try{
+    const phrase=await invoke('wallet_phrase',{passphrase:$('phrasePass').value});
+    shownPhrase=phrase;
+    renderWords($('phraseWords'),phrase);
+    $('phraseOut').classList.remove('hide');
+    $('hidePhraseBtn').classList.remove('hide');
+    $('phrasePass').value='';
+    setErr('');
+  }catch(err){setErr(err);}
+  finally{btn.disabled=false;}
+});
+$('hidePhraseBtn').addEventListener('click',()=>{
+  shownPhrase='';
+  $('phraseWords').replaceChildren();
+  $('phraseOut').classList.add('hide');
+  $('hidePhraseBtn').classList.add('hide');
+});
+$('copyPhraseBtn').addEventListener('click',()=>copyText(shownPhrase,'Recovery phrase copied'));
+
+$('passForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const btn=$('passSubmit');btn.disabled=true;btn.textContent='Updating...';
+  try{
+    const encrypted=await invoke('wallet_passphrase',{
+      current:$('curPass').value,
+      next:$('newPass').value,
+      confirm:$('confirmNewPass').value
+    });
+    $('curPass').value='';$('newPass').value='';$('confirmNewPass').value='';
+    setErr('');
+    showToast(encrypted?'Passphrase updated':'Encryption removed');
+    await loadWallet();
+  }catch(err){setErr(err);}
+  finally{btn.disabled=false;btn.textContent='Update passphrase';}
+});
+
+$('toggleMining').addEventListener('click',async()=>{
+  const btn=$('toggleMining');btn.disabled=true;
+  try{
+    await invoke('node_set_mining',{on:currentMining==='paused'});
+    await loadNode();
+  }catch(err){setErr(err);}
+  finally{btn.disabled=false;}
+});
+
+loadWallet();
+loadNode();
+setInterval(()=>{if(!$('viewNode').classList.contains('hide'))loadNode();},3000);
+</script>
+</body>
+</html>

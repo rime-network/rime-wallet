@@ -1,0 +1,26 @@
+[package]
+name = "rime-desktop"
+version = "0.3.2"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "rime_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand_core = { version = "0.6", features = ["std"] }
+rime-core = { git = "https://github.com/rime-network/rime.git", branch = "main" }
+rime-chain = { git = "https://github.com/rime-network/rime.git", branch = "main" }
+rime-cli = { git = "https://github.com/rime-network/rime.git", branch = "main" }
+
+[profile.dev.package."*"]
+opt-level = 3
