@@ -15,7 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-15-intel, target: aarch64-apple-darwin }
           - { os: macos-15-intel, target: x86_64-apple-darwin }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
           - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
@@ -37,7 +37,12 @@ jobs:
         run: cargo install tauri-cli --version "^2" --locked
       - name: Build desktop bundle
         working-directory: src-tauri
-        run: cargo tauri build --target ${{ matrix.target }}
+        shell: bash
+        run: |
+          if [[ "${{ matrix.target }}" == "aarch64-apple-darwin" ]]; then
+            export CMAKE_OSX_ARCHITECTURES=arm64
+          fi
+          cargo tauri build --target ${{ matrix.target }}
       - name: Collect installers with target suffix
         shell: bash
         run: |
@@ -77,6 +82,6 @@ jobs:
         run: |
           sha256sum rime-wallet-* > SHA256SUMS-desktop
           if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease --title "$GITHUB_REF_NAME" --notes "Prebuilt Rime CLI and Rime Wallet desktop installers."
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease --title "$GITHUB_REF_NAME" --notes "Prebuilt Rime Wallet native desktop installers (macOS, Windows, Linux)."
           fi
           gh release upload "$GITHUB_REF_NAME" rime-wallet-* SHA256SUMS-desktop --repo "$GITHUB_REPOSITORY" --clobber
