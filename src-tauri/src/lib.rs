@@ -2,6 +2,9 @@
 //! All private keys, Argon2id encryption, SLH-DSA / ML-DSA signing, and optional node sync/mining
 //! run inside this local Rust process over Tauri IPC, without opening any local HTTP port.
 
+mod pool_miner;
+
+use pool_miner::{PoolMineStatusDto, PoolMiner};
 use rand_core::{OsRng, RngCore};
 use rime_cli::net::{Mining, Msg};
 use rime_cli::store::{Store, running_node};
@@ -27,6 +30,7 @@ struct AppState {
     seed: Mutex<Option<keyfile::Seed>>,
     ops: Mutex<()>,
     node_started: Mutex<bool>,
+    pool_miner: PoolMiner,
 }
 
 type SharedState = Arc<AppState>;
@@ -596,6 +600,24 @@ async fn node_set_mining(on: bool) -> Result<bool, String> {
     .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn pool_mine_status(state: State<'_, SharedState>) -> Result<PoolMineStatusDto, String> {
+    Ok(state.pool_miner.status())
+}
+
+#[tauri::command]
+async fn pool_mine_start(
+    state: State<'_, SharedState>, pool: String, address: String, threads: usize,
+) -> Result<PoolMineStatusDto, String> {
+    state.pool_miner.start(pool, address, threads)
+}
+
+#[tauri::command]
+async fn pool_mine_stop(state: State<'_, SharedState>) -> Result<PoolMineStatusDto, String> {
+    state.pool_miner.stop();
+    Ok(state.pool_miner.status())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -613,6 +635,7 @@ pub fn run() {
                 seed: Mutex::new(None),
                 ops: Mutex::new(()),
                 node_started: Mutex::new(false),
+                pool_miner: PoolMiner::default(),
             }));
             Ok(())
         })
@@ -629,6 +652,9 @@ pub fn run() {
             node_status,
             node_start,
             node_set_mining,
+            pool_mine_status,
+            pool_mine_start,
+            pool_mine_stop,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Rime Wallet");

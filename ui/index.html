@@ -368,6 +368,29 @@ th{color:var(--muted);font-weight:500;font-size:11px;text-transform:uppercase;le
       </div>
       <div class="grid" id="nodeGrid"></div>
     </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="between" style="margin-bottom:12px">
+        <div>
+          <h2>Pool mining (open-source Stratum)</h2>
+          <div class="muted mono" id="poolSub">idle — no closed-source miner binaries needed</div>
+        </div>
+        <button class="btn" id="poolMineBtn" type="button">Start pool mining</button>
+      </div>
+      <div class="row" style="gap:12px;flex-wrap:wrap">
+        <div style="flex:1;min-width:220px">
+          <label for="poolAddr" style="margin-top:0">Stratum pool (host:port)</label>
+          <input id="poolAddr" type="text" value="rime.koboldpool.com:4300" placeholder="rime.koboldpool.com:4300">
+        </div>
+        <div style="width:110px">
+          <label for="poolThreads" style="margin-top:0">CPU threads</label>
+          <input id="poolThreads" type="number" min="1" max="64" value="2">
+        </div>
+      </div>
+      <label for="poolPayout" style="margin-top:12px">Payout address (auto-filled from your Vault when unlocked)</label>
+      <input id="poolPayout" type="text" class="mono" placeholder="trime1...">
+      <div class="grid" id="poolGrid" style="margin-top:14px"></div>
+    </div>
   </section>
 </main>
 
@@ -508,6 +531,8 @@ function renderWallet(w){
   if(w.state!=='unlocked')return;
 
   $('vaultAvail').textContent=fmtCoin(w.vault.available);
+  window.__lastVaultAddr=w.vault.receive_address;
+  if($('poolPayout')&&!$('poolPayout').value){$('poolPayout').value=w.vault.receive_address;}
   $('vaultSub').textContent=`Immature: ${fmtCoin(w.vault.immature)} · ${w.vault.utxos.length} coin${w.vault.utxos.length===1?'':'s'}`;
   $('stdAvail').textContent=fmtCoin(w.standard.available);
   $('stdSub').textContent=`Immature: ${fmtCoin(w.standard.immature)} · ${w.standard.utxos.length} coin${w.standard.utxos.length===1?'':'s'}`;
@@ -800,9 +825,44 @@ $('toggleMining').addEventListener('click',async()=>{
   finally{btn.disabled=false;}
 });
 
+let poolMiningRunning=false;
+async function loadPoolMiner(){
+  try{
+    const p=await invoke('pool_mine_status');
+    poolMiningRunning=!!p.running;
+    $('poolSub').textContent=p.status||'idle';
+    $('poolMineBtn').textContent=p.running?'Stop pool mining':'Start pool mining';
+    if(!$('poolPayout').value && window.__lastVaultAddr){$('poolPayout').value=window.__lastVaultAddr;}
+    const pg=$('poolGrid');pg.replaceChildren(
+      cell('Status',p.running?'mining':'idle'),
+      cell('Hashrate',p.running?`${(p.hashrate||0).toFixed(1)} H/s`:'0.0 H/s'),
+      cell('Shares (acc / rej)',`${p.accepted||0} / ${p.rejected||0}`),
+      cell('Job height',p.height?`#${p.height}`:'-')
+    );
+  }catch(_){}
+}
+$('poolMineBtn').addEventListener('click',async()=>{
+  const btn=$('poolMineBtn');btn.disabled=true;
+  try{
+    if(poolMiningRunning){
+      await invoke('pool_mine_stop');
+      showToast('Pool mining stopped');
+    }else{
+      const pool=$('poolAddr').value.trim();
+      const address=$('poolPayout').value.trim();
+      const threads=Math.max(1,Math.min(64,parseInt($('poolThreads').value,10)||2));
+      await invoke('pool_mine_start',{pool,address,threads});
+      showToast('Started open-source Stratum pool miner');
+    }
+    await loadPoolMiner();
+  }catch(err){setErr(err);}
+  finally{btn.disabled=false;}
+});
+
 loadWallet();
 loadNode();
-setInterval(()=>{if(!$('viewNode').classList.contains('hide'))loadNode();},3000);
+loadPoolMiner();
+setInterval(()=>{if(!$('viewNode').classList.contains('hide')){loadNode();loadPoolMiner();}},3000);
 </script>
 </body>
 </html>
