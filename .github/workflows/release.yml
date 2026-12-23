@@ -15,8 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15-intel, target: aarch64-apple-darwin }
-          - { os: macos-15-intel, target: x86_64-apple-darwin }
+          - { os: macos-15, target: aarch64-apple-darwin }
+          - { os: macos-15, target: x86_64-apple-darwin }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
           - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
     runs-on: ${{ matrix.os }}
@@ -41,6 +41,8 @@ jobs:
         run: |
           if [[ "${{ matrix.target }}" == "aarch64-apple-darwin" ]]; then
             export CMAKE_OSX_ARCHITECTURES=arm64
+          elif [[ "${{ matrix.target }}" == "x86_64-apple-darwin" ]]; then
+            export CMAKE_OSX_ARCHITECTURES=x86_64
           fi
           cargo tauri build --target ${{ matrix.target }}
       - name: Collect installers with target suffix
