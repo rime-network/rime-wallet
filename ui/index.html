@@ -389,6 +389,10 @@ th{color:var(--muted);font-weight:500;font-size:11px;text-transform:uppercase;le
       </div>
       <label for="poolPayout" style="margin-top:12px">Payout address (auto-filled from your Vault when unlocked)</label>
       <input id="poolPayout" type="text" class="mono" placeholder="trime1...">
+      <label style="display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:13px">
+        <input id="poolFast" type="checkbox" style="width:auto;margin:0">
+        <span>Fast mode (shared 2 GiB RandomX dataset, ~6x faster on multi-core CPUs)</span>
+      </label>
       <div class="grid" id="poolGrid" style="margin-top:14px"></div>
     </div>
   </section>
@@ -851,8 +855,9 @@ $('poolMineBtn').addEventListener('click',async()=>{
       const pool=$('poolAddr').value.trim();
       const address=$('poolPayout').value.trim();
       const threads=Math.max(1,Math.min(64,parseInt($('poolThreads').value,10)||2));
-      await invoke('pool_mine_start',{pool,address,threads});
-      showToast('Started open-source Stratum pool miner');
+      const fast=Boolean($('poolFast')&&$('poolFast').checked);
+      await invoke('pool_mine_start',{pool,address,threads,fast});
+      showToast(fast?'Started Stratum pool miner (fast 2 GiB mode)':'Started open-source Stratum pool miner');
     }
     await loadPoolMiner();
   }catch(err){setErr(err);}

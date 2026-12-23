@@ -607,9 +607,9 @@ async fn pool_mine_status(state: State<'_, SharedState>) -> Result<PoolMineStatu
 
 #[tauri::command]
 async fn pool_mine_start(
-    state: State<'_, SharedState>, pool: String, address: String, threads: usize,
+    state: State<'_, SharedState>, pool: String, address: String, threads: usize, fast: Option<bool>,
 ) -> Result<PoolMineStatusDto, String> {
-    state.pool_miner.start(pool, address, threads)
+    state.pool_miner.start(pool, address, threads, fast.unwrap_or(false))
 }
 
 #[tauri::command]

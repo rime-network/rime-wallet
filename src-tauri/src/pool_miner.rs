@@ -2,6 +2,7 @@
 //! Connects directly to compatible Rime mining pools with no external closed-source binaries.
 use rime_chain::pow::Pow;
 use rime_cli::NET;
+use rime_cli::fast;
 use rime_core::address;
 use rime_core::hash::H48;
 use serde::Serialize;
@@ -35,6 +36,7 @@ pub struct PoolMineStatusDto {
     pub pool: String,
     pub address: String,
     pub threads: usize,
+    pub fast: bool,
     pub status: String,
     pub height: u64,
     pub hashes: u64,
@@ -57,6 +59,7 @@ struct Meta {
     pool: String,
     address: String,
     threads: usize,
+    fast: bool,
     status: String,
     started: Option<Instant>,
 }
@@ -79,6 +82,7 @@ impl Default for PoolMiner {
                     pool: "rime.koboldpool.com:4300".into(),
                     address: String::new(),
                     threads: 2,
+                    fast: false,
                     status: "idle".into(),
                     started: None,
                 }),
@@ -102,6 +106,7 @@ impl PoolMiner {
             pool: m.pool.clone(),
             address: m.address.clone(),
             threads: m.threads,
+            fast: m.fast,
             status: m.status.clone(),
             height: self.inner.height.load(Ordering::Relaxed),
             hashes,
@@ -119,7 +124,7 @@ impl PoolMiner {
         m.started = None;
     }
 
-    pub fn start(&self, pool: String, addr: String, threads: usize) -> Result<PoolMineStatusDto, String> {
+    pub fn start(&self, pool: String, addr: String, threads: usize, fast_mode: bool) -> Result<PoolMineStatusDto, String> {
         let pool = pool.trim().to_string();
         let addr = addr.trim().to_string();
         if pool.is_empty() || !pool.contains(':') {
@@ -144,14 +149,16 @@ impl PoolMiner {
             m.pool = pool.clone();
             m.address = addr.clone();
             m.threads = threads;
-            m.status = "connecting...".into();
+            m.fast = fast_mode;
+            m.status = if fast_mode { "connecting (fast 2 GiB mode)...".into() } else { "connecting...".into() };
             m.started = Some(Instant::now());
         }
 
         let inner = Arc::clone(&self.inner);
+        let datasets = fast_mode.then(fast::Datasets::default);
         thread::spawn(move || {
             while !inner.stop.load(Ordering::Relaxed) {
-                match run_session(&inner, &pool, &addr, threads) {
+                match run_session(&inner, &pool, &addr, threads, datasets.as_ref()) {
                     Ok(()) => break,
                     Err(e) => {
                         if inner.stop.load(Ordering::Relaxed) {
@@ -177,7 +184,7 @@ impl PoolMiner {
     }
 }
 
-fn run_session(inner: &Arc<Inner>, pool: &str, addr: &str, threads: usize) -> Result<(), String> {
+fn run_session(inner: &Arc<Inner>, pool: &str, addr: &str, threads: usize, datasets: Option<&fast::Datasets>) -> Result<(), String> {
     let stream = TcpStream::connect(pool).map_err(|e| e.to_string())?;
     stream.set_read_timeout(Some(Duration::from_secs(5))).map_err(|e| e.to_string())?;
     let writer = Arc::new(Mutex::new(stream.try_clone().map_err(|e| e.to_string())?));
@@ -216,6 +223,7 @@ fn run_session(inner: &Arc<Inner>, pool: &str, addr: &str, threads: usize) -> Re
 
     for tid in 0..threads {
         let inner = Arc::clone(inner);
+        let datasets = datasets.cloned();
         let slot = Arc::clone(&slot);
         let writer = Arc::clone(&writer);
         let session_stop = Arc::clone(&session_stop);
@@ -224,6 +232,7 @@ fn run_session(inner: &Arc<Inner>, pool: &str, addr: &str, threads: usize) -> Re
 
         workers.push(thread::spawn(move || {
             let mut pow = Pow::default();
+            let mut fast_vm: Option<(H48, fast::Vm)> = None;
             let mut local_epoch = 0u64;
             let mut cur: Option<Job> = None;
             let mut buf: Vec<u8> = Vec::new();
@@ -256,7 +265,23 @@ fn run_session(inner: &Arc<Inner>, pool: &str, addr: &str, threads: usize) -> Re
                 }
                 let nbytes = encode_nonce(nonce, job.nonce_size);
                 buf[job.nonce_offset..job.nonce_offset + job.nonce_size].copy_from_slice(&nbytes);
-                if let Ok(hash) = pow.hash(&job.seed_hash, &buf) {
+                let hash_res = if let Some(ds) = &datasets {
+                    if fast_vm.as_ref().is_none_or(|(k, _)| k != &job.seed_hash) {
+                        fast_vm = ds.vm(&job.seed_hash).map(|vm| (job.seed_hash, vm));
+                        if fast_vm.is_some() && tid == 0 {
+                            let mut m = inner.meta.lock().unwrap_or_else(|e| e.into_inner());
+                            m.status = format!("mining fast 2 GiB (session {session_id})");
+                        }
+                    }
+                    if let Some((_, vm)) = &fast_vm {
+                        Ok(vm.hash(&buf))
+                    } else {
+                        pow.hash(&job.seed_hash, &buf)
+                    }
+                } else {
+                    pow.hash(&job.seed_hash, &buf)
+                };
+                if let Ok(hash) = hash_res {
                     inner.hashes.fetch_add(1, Ordering::Relaxed);
                     if share_meets_target(&hash, &job.target) {
                         let req_id = next_req_id.fetch_add(1, Ordering::Relaxed);
