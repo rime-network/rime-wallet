@@ -15,10 +15,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-26, target: aarch64-apple-darwin }
-          - { os: macos-26, target: x86_64-apple-darwin }
-          - { os: windows-latest, target: x86_64-pc-windows-msvc }
-          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+          - { os: macos-26, target: aarch64-apple-darwin, optional: true }
+          - { os: macos-26, target: x86_64-apple-darwin, optional: true }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, optional: false }
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, optional: false }
+    continue-on-error: ${{ matrix.optional }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
